@@ -14,7 +14,7 @@ create_individual_ZER(
 \arguments{
 \item{Capture_data}{Data frame. Output from \code{\link{create_capture_ZER}}.}
 
-\item{individual_data}{Data frame. Raw individual sheet from ZER_PrimaryData.xlsx.}
+\item{individual_data}{Data frame. Raw individual sheet from ZER_PrimaryData_capt.xlsx.}
 
 \item{pop_filter}{Character vector. Site codes to include.}
 

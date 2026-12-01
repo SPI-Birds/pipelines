@@ -13,11 +13,11 @@ create_location_ZER(
 )
 }
 \arguments{
-\item{brood_data}{Data frame. Raw brood sheet from ZER_PrimaryData.xlsx.}
+\item{brood_data}{Data frame. Raw brood sheet from ZER_PrimaryData_capt.xlsx.}
 
-\item{capture_data}{Data frame. Raw capture sheet from ZER_PrimaryData.xlsx.}
+\item{capture_data}{Data frame. Raw capture sheet from ZER_PrimaryData_capt.xlsx.}
 
-\item{location_data}{Data frame. Raw location sheet from ZER_PrimaryData.xlsx.}
+\item{location_data}{Data frame. Raw location sheet from ZER_PrimaryData_capt.xlsx.}
 
 \item{pop_filter}{Character vector. Site codes to include.}
 

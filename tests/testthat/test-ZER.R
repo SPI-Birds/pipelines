@@ -52,7 +52,7 @@ test_that("Brood_data returns an expected outcome...", {
 
   # The source's bulk-entered 2018 fledge year is invalid for pre-2018 broods.
   brood_raw <- readxl::read_excel(
-    file.path(data_path, "ZER_ZeromskiPark_Poland", "ZER_PrimaryData.xlsx"),
+    file.path(data_path, "ZER_ZeromskiPark_Poland", "ZER_PrimaryData_capt.xlsx"),
     sheet = "Brood Blackbird"
   )
   suspect_ids <- brood_raw$broodID[
@@ -149,7 +149,7 @@ test_that("site codes with Polish diacritics are normalised...", {
   # is done with chartr() rather than iconv(to = "ASCII//TRANSLIT"), which is
   # locale- and platform-dependent.
   capture_raw <- suppressWarnings(readxl::read_excel(
-    file.path(data_path, "ZER_ZeromskiPark_Poland", "ZER_PrimaryData.xlsx"),
+    file.path(data_path, "ZER_ZeromskiPark_Poland", "ZER_PrimaryData_capt.xlsx"),
     sheet = "Capture Blackbird"
   ))
   expect_true(any(grepl("\u017b", capture_raw$siteID)))

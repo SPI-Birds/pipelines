@@ -7,7 +7,7 @@
 create_brood_ZER(data, species_filter, pop_filter, protocol_version)
 }
 \arguments{
-\item{data}{Data frame. Raw brood sheet from ZER_PrimaryData.xlsx.}
+\item{data}{Data frame. Raw brood sheet from ZER_PrimaryData_capt.xlsx.}
 
 \item{species_filter}{Character vector. Species codes to include.}
 

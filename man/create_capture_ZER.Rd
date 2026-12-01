@@ -13,9 +13,9 @@ create_capture_ZER(
 )
 }
 \arguments{
-\item{capture_data}{Data frame. Raw capture sheet from ZER_PrimaryData.xlsx.}
+\item{capture_data}{Data frame. Raw capture sheet from ZER_PrimaryData_capt.xlsx.}
 
-\item{measurement_data}{Data frame. Raw measurement sheet from ZER_PrimaryData.xlsx.}
+\item{measurement_data}{Data frame. Raw measurement sheet from ZER_PrimaryData_capt.xlsx.}
 
 \item{species_filter}{Character vector. Species codes to include.}
 

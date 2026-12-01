@@ -115,7 +115,7 @@ format_ZER <- function(db = choose_directory(),
 
   message("Importing primary data...")
 
-  xl_path <- file.path(db, "ZER_PrimaryData.xlsx")
+  xl_path <- file.path(db, "ZER_PrimaryData_capt.xlsx")
 
   brood_raw <- suppressWarnings(
     readxl::read_excel(
@@ -228,7 +228,7 @@ normalise_site_ZER <- function(x) {
 
 #' Create brood data table for Zeromski Park / Kowale, Poland.
 #'
-#' @param data Data frame. Raw brood sheet from ZER_PrimaryData.xlsx.
+#' @param data Data frame. Raw brood sheet from ZER_PrimaryData_capt.xlsx.
 #' @param species_filter Character vector. Species codes to include.
 #' @param pop_filter Character vector. Site codes to include (\code{"KOW"}, \code{"ZER"}).
 #' @param protocol_version Character string. Protocol version.
@@ -318,8 +318,8 @@ create_brood_ZER <- function(data, species_filter, pop_filter, protocol_version)
 
 #' Create capture data table for Zeromski Park / Kowale, Poland.
 #'
-#' @param capture_data Data frame. Raw capture sheet from ZER_PrimaryData.xlsx.
-#' @param measurement_data Data frame. Raw measurement sheet from ZER_PrimaryData.xlsx.
+#' @param capture_data Data frame. Raw capture sheet from ZER_PrimaryData_capt.xlsx.
+#' @param measurement_data Data frame. Raw measurement sheet from ZER_PrimaryData_capt.xlsx.
 #' @param species_filter Character vector. Species codes to include.
 #' @param pop_filter Character vector. Site codes to include.
 #' @param protocol_version Character string. Protocol version.
@@ -406,7 +406,7 @@ create_capture_ZER <- function(capture_data, measurement_data, species_filter, p
 #' Create individual data table for Zeromski Park / Kowale, Poland.
 #'
 #' @param Capture_data Data frame. Output from \code{\link{create_capture_ZER}}.
-#' @param individual_data Data frame. Raw individual sheet from ZER_PrimaryData.xlsx.
+#' @param individual_data Data frame. Raw individual sheet from ZER_PrimaryData_capt.xlsx.
 #' @param pop_filter Character vector. Site codes to include.
 #' @param protocol_version Character string. Protocol version.
 #'
@@ -487,9 +487,9 @@ create_individual_ZER <- function(Capture_data, individual_data, pop_filter, pro
 
 #' Create location data table for Zeromski Park / Kowale, Poland.
 #'
-#' @param brood_data Data frame. Raw brood sheet from ZER_PrimaryData.xlsx.
-#' @param capture_data Data frame. Raw capture sheet from ZER_PrimaryData.xlsx.
-#' @param location_data Data frame. Raw location sheet from ZER_PrimaryData.xlsx.
+#' @param brood_data Data frame. Raw brood sheet from ZER_PrimaryData_capt.xlsx.
+#' @param capture_data Data frame. Raw capture sheet from ZER_PrimaryData_capt.xlsx.
+#' @param location_data Data frame. Raw location sheet from ZER_PrimaryData_capt.xlsx.
 #' @param pop_filter Character vector. Site codes to include.
 #' @param protocol_version Character string. Protocol version.
 #'
