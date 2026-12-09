@@ -8,8 +8,7 @@
 #' this data. For a general description of the standard protocol please see
 #' \href{https://github.com/SPI-Birds/documentation/blob/master/standard_protocol/SPI_Birds_Protocol_v1.1.0.pdf}{here}.
 #'
-#' \strong{Species}: Only Common Blackbird (\emph{Turdus merula}, TURMER) is
-#' present in this dataset.
+#' \strong{Species}: Common Blackbird (\emph{Turdus merula}.
 #'
 #' \strong{Sites}: Data covers two sites in Szczecin, Poland: Zeromski Park
 #' (PopID \code{"ZER"}) and Kowale (PopID \code{"KOW"}). Use the \code{pop}
@@ -18,7 +17,7 @@
 #'
 #' \strong{Age}: The data distinguishes three biological age classes:
 #' \code{chick} (ringed in the nest), \code{subadult} (first calendar year), and
-#' \code{adult} (second calendar year or older). The source also contains the
+#' \code{adult} (second calendar year or older). The files also contain the
 #' label \code{pubadult}, which is treated as adult.
 #'
 #' \strong{Brood data sources}: Broods come from two workbooks. The
@@ -27,10 +26,11 @@
 #' records) and the \code{"data base"} sheet of \code{ZER_PrimaryData_nest.xlsx}
 #' (the field nest database of Zeromski Park, one row per nest). A nest record
 #' is the same brood as a brood-sheet record when breeding year and laying date
-#' are equal and they share a parent ring or the pair number in the brood ID;
-#' only one-to-one matches count. For matched broods the brood-sheet record is
+#' are equal and they share a parent ring or the pair number in the brood ID.
+#' For matched broods the brood-sheet record is
 #' used unchanged. Nest records without a usable laying date are excluded
-#' pending confirmation. Nest records whose laying date falls in another year
+#' pending confirmation by the data owner.
+#' Nest records whose laying date falls in another year
 #' than the record's year, that match more than one brood, or that lie within
 #' 14 days of an unmatched brood-sheet brood of the same pair or parents are
 #' held back until the data owner has checked them. The remaining nest records
@@ -278,9 +278,11 @@ format_ZER <- function(db = choose_directory(),
 # glibc UTF-8 locale it can return "?er" or NA, which would silently drop those
 # rows -- so the transliteration is done explicitly with chartr().
 normalise_site_ZER <- function(x) {
-  toupper(chartr("\u017b\u0179\u0141\u0104\u0106\u0118\u0143\u00d3\u015a\u017c\u017a\u0142\u0105\u0107\u0119\u0144\u00f3\u015b",
-                 "ZZLACENOSzzlacenos",
-                 trimws(x)))
+  toupper(chartr(
+    "\u017b\u0179\u0141\u0104\u0106\u0118\u0143\u00d3\u015a\u017c\u017a\u0142\u0105\u0107\u0119\u0144\u00f3\u015b",
+    "ZZLACENOSzzlacenos",
+    trimws(x)
+  ))
 }
 
 # Ring numbers are two letters followed by digits. Anything else (e.g.
@@ -334,7 +336,7 @@ prepare_nest_ZER <- function(nest_data) {
 #'
 #' A nest record and a ZER brood-sheet record are the same brood when year and
 #' laying date are equal and they share a parent ring or the pair number in the
-#' brood ID. Only one-to-one matches count.
+#' brood ID. Only one-to-one matches count. Others are not included.
 #'
 #' @param brood_data Data frame. Raw brood sheet from ZER_PrimaryData_capt.xlsx.
 #' @param nest_data Data frame. Output of \code{\link{prepare_nest_ZER}}.
@@ -354,7 +356,8 @@ match_nest_ZER <- function(brood_data, nest_data) {
       .data$broodID,
       .data$LayYear,
       layDate = as.Date(paste(.data$LayYear, .data$LayMonth, .data$LayDay, sep = "-"),
-                        format = "%Y-%m-%d"),
+        format = "%Y-%m-%d"
+      ),
       femaleID = clean_ring_ZER(.data$femaleID),
       maleID = clean_ring_ZER(.data$maleID),
       ## Brood IDs are year-pair[,brood] ("1998-9,1" -> 9)
@@ -363,8 +366,10 @@ match_nest_ZER <- function(brood_data, nest_data) {
 
   ## Candidate pairs: same year, and same parent or same pair number
   candidates <- nest_data %>%
-    dplyr::inner_join(broods, by = "LayYear", suffix = c("", "Brood"),
-                      relationship = "many-to-many") %>%
+    dplyr::inner_join(broods,
+      by = "LayYear", suffix = c("", "Brood"),
+      relationship = "many-to-many"
+    ) %>%
     dplyr::filter(
       same(.data$femaleID, .data$femaleIDBrood) | same(.data$maleID, .data$maleIDBrood) |
         same(.data$pairBase, .data$pairBaseBrood)
@@ -679,22 +684,26 @@ create_location_ZER <- function(brood_data, capture_data, location_data, pop_fil
     dplyr::mutate(siteID = normalise_site_ZER(.data$siteID)) %>%
     dplyr::filter(.data$siteID %in% pop_filter, !is.na(.data$locationID)) %>%
     dplyr::transmute(.data$locationID, .data$siteID,
-                     Season = as.integer(.data$LayYear))
+      Season = as.integer(.data$LayYear)
+    )
 
   capture_locs <- capture_data %>%
     dplyr::mutate(siteID = normalise_site_ZER(.data$siteID)) %>%
     dplyr::filter(.data$siteID %in% pop_filter, !is.na(.data$locationID)) %>%
     dplyr::transmute(.data$locationID, .data$siteID,
-                     Season = as.integer(.data$tagYear))
+      Season = as.integer(.data$tagYear)
+    )
 
   Location_data <- dplyr::bind_rows(brood_locs, capture_locs) %>%
     dplyr::group_by(.data$locationID) %>%
     dplyr::summarise(
-      siteID      = dplyr::first(.data$siteID),
+      siteID = dplyr::first(.data$siteID),
       StartSeason = ifelse(all(is.na(.data$Season)), NA_integer_,
-                           min(.data$Season, na.rm = TRUE)),
-      EndSeason   = ifelse(all(is.na(.data$Season)), NA_integer_,
-                           max(.data$Season, na.rm = TRUE)),
+        min(.data$Season, na.rm = TRUE)
+      ),
+      EndSeason = ifelse(all(is.na(.data$Season)), NA_integer_,
+        max(.data$Season, na.rm = TRUE)
+      ),
       .groups = "drop"
     ) %>%
     dplyr::mutate(
