@@ -61,6 +61,29 @@ default) both sites are included.
 \code{adult} (second calendar year or older). The source also contains the
 label \code{pubadult}, which is treated as adult.
 
+\strong{Brood data sources}: Broods come from two workbooks. The
+\code{"Brood Blackbird"} sheet of \code{ZER_PrimaryData_capt.xlsx} (ZER and
+KOW, with hatch and fledge dates and the brood IDs used by the chick ringing
+records) and the \code{"data base"} sheet of \code{ZER_PrimaryData_nest.xlsx}
+(the field nest database of Zeromski Park, one row per nest). A nest record
+is the same brood as a brood-sheet record when breeding year and laying date
+are equal and they share a parent ring or the pair number in the brood ID;
+only one-to-one matches count. For matched broods the brood-sheet record is
+used unchanged. Nest records without a usable laying date are excluded
+pending confirmation. Nest records whose laying date falls in another year
+than the record's year, that match more than one brood, or that lie within
+14 days of an unmatched brood-sheet brood of the same pair or parents are
+held back until the data owner has checked them. The remaining nest records
+are added as new ZER broods. All nest records are treated as ZER.
+
+\strong{BroodID}: Brood-sheet broods keep their \code{broodID}. Broods added
+from the nest database get \code{"N"} followed by the running number in the
+first column of that sheet (with a suffix when that number is duplicated).
+
+\strong{LocationID}: Broods added from the nest database have no
+\code{LocationID}, because their nest numbers do not identify a location with
+coordinates.
+
 \strong{ClutchType_observed}: The source column named \code{ClutchType}
 contains the brood number within a breeding season (1--7), not the protocol's
 clutch categories. In particular, a later brood number does not distinguish a
@@ -105,7 +128,10 @@ are assumed to be Common Blackbird and filled with \code{"TURMER"}.
 broods. This is kept as an observed value, because the protocol allows
 0--99 for \code{NumberFledged_observed} and \code{NumberFledged_min}. Only
 \code{NumberFledged_max} must be \code{>= 1}, so it is set to \code{NA}
-for these broods.
+for these broods. In the nest database the fledgling count is left empty
+for failed nests; there it is set to 0 when a failure time or a reason of
+loss is recorded, and to \code{NA} otherwise. Non-numeric counts (e.g.
+\code{"?"}) are set to \code{NA}.
 
 \strong{StartSeason, EndSeason}: Not recorded in the source data. They are
 derived per location as the first and last breeding season in which that

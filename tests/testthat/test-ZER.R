@@ -50,6 +50,38 @@ test_that("Brood_data returns an expected outcome...", {
   expect_equal(subset(ZER_data, BroodID == "1998-13-1k")$LayDate_observed, as.Date("1998-05-04"))
   expect_equal(subset(ZER_data, BroodID == "1998-13-1k")$ClutchSize_observed, 5L)
 
+  # Test 5: Brood only in the nest workbook (row 2, nr 2): no parents, failed
+  # (fledgling count empty, failure recorded) so 0 fledged, no location
+  expect_equal(subset(ZER_data, BroodID == "N2")$PopID, "ZER")
+  expect_equal(subset(ZER_data, BroodID == "N2")$BreedingSeason, 1997L)
+  expect_equal(subset(ZER_data, BroodID == "N2")$FemaleID, NA_character_)
+  expect_equal(subset(ZER_data, BroodID == "N2")$LayDate_observed, as.Date("1997-04-08"))
+  expect_equal(subset(ZER_data, BroodID == "N2")$ClutchSize_observed, 4L)
+  expect_equal(subset(ZER_data, BroodID == "N2")$BroodSize_observed, 4L)
+  expect_equal(subset(ZER_data, BroodID == "N2")$NumberFledged_observed, 0L)
+  expect_equal(subset(ZER_data, BroodID == "N2")$LocationID, NA_character_)
+
+  # Test 6: Brood only in the nest workbook (row 58, nr 59) with both parents
+  expect_equal(subset(ZER_data, BroodID == "N59")$FemaleID, "HC92516")
+  expect_equal(subset(ZER_data, BroodID == "N59")$MaleID, "HC92557")
+  expect_equal(subset(ZER_data, BroodID == "N59")$LayDate_observed, as.Date("1998-04-26"))
+  expect_equal(subset(ZER_data, BroodID == "N59")$NumberFledged_observed, 3L)
+
+  # A written fledgling value is not a blank count, even with a failure date.
+  expect_equal(subset(ZER_data, BroodID == "N1840")$NumberFledged_observed, NA_integer_)
+
+  # Test 7: Nest records that are not added as new broods
+  # Row 67 (nr 68) is brood 1998-05 of the brood sheet (same date and male)
+  expect_equal(nrow(subset(ZER_data, BroodID == "1998-05")), 1L)
+  expect_false("N68" %in% ZER_data$BroodID)
+  # Row 84 (nr 85) is 3 days from 1998-9,1 of the same pair: held back for the owner
+  expect_false("N85" %in% ZER_data$BroodID)
+  # Row 2513 (nr 2539) has year 2014 but a first egg in 2023: held back
+  expect_false("N2539" %in% ZER_data$BroodID)
+  # Row 4142 (nr 4202) was abandoned before laying ("porzuca")
+  expect_false("N4202" %in% ZER_data$BroodID)
+  expect_false(anyDuplicated(pipeline_output$Brood_data$BroodID) > 0)
+
   # The source's bulk-entered 2018 fledge year is invalid for pre-2018 broods.
   brood_raw <- readxl::read_excel(
     file.path(data_path, "ZER_ZeromskiPark_Poland", "ZER_PrimaryData_capt.xlsx"),

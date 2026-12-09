@@ -21,6 +21,29 @@
 #' \code{adult} (second calendar year or older). The source also contains the
 #' label \code{pubadult}, which is treated as adult.
 #'
+#' \strong{Brood data sources}: Broods come from two workbooks. The
+#' \code{"Brood Blackbird"} sheet of \code{ZER_PrimaryData_capt.xlsx} (ZER and
+#' KOW, with hatch and fledge dates and the brood IDs used by the chick ringing
+#' records) and the \code{"data base"} sheet of \code{ZER_PrimaryData_nest.xlsx}
+#' (the field nest database of Zeromski Park, one row per nest). A nest record
+#' is the same brood as a brood-sheet record when breeding year and laying date
+#' are equal and they share a parent ring or the pair number in the brood ID;
+#' only one-to-one matches count. For matched broods the brood-sheet record is
+#' used unchanged. Nest records without a usable laying date are excluded
+#' pending confirmation. Nest records whose laying date falls in another year
+#' than the record's year, that match more than one brood, or that lie within
+#' 14 days of an unmatched brood-sheet brood of the same pair or parents are
+#' held back until the data owner has checked them. The remaining nest records
+#' are added as new ZER broods. All nest records are treated as ZER.
+#'
+#' \strong{BroodID}: Brood-sheet broods keep their \code{broodID}. Broods added
+#' from the nest database get \code{"N"} followed by the running number in the
+#' first column of that sheet (with a suffix when that number is duplicated).
+#'
+#' \strong{LocationID}: Broods added from the nest database have no
+#' \code{LocationID}, because their nest numbers do not identify a location with
+#' coordinates.
+#'
 #' \strong{ClutchType_observed}: The source column named \code{ClutchType}
 #' contains the brood number within a breeding season (1--7), not the protocol's
 #' clutch categories. In particular, a later brood number does not distinguish a
@@ -65,7 +88,10 @@
 #' broods. This is kept as an observed value, because the protocol allows
 #' 0--99 for \code{NumberFledged_observed} and \code{NumberFledged_min}. Only
 #' \code{NumberFledged_max} must be \code{>= 1}, so it is set to \code{NA}
-#' for these broods.
+#' for these broods. In the nest database the fledgling count is left empty
+#' for failed nests; there it is set to 0 when a failure time or a reason of
+#' loss is recorded, and to \code{NA} otherwise. Non-numeric counts (e.g.
+#' \code{"?"}) are set to \code{NA}.
 #'
 #' \strong{StartSeason, EndSeason}: Not recorded in the source data. They are
 #' derived per location as the first and last breeding season in which that
@@ -172,6 +198,37 @@ format_ZER <- function(db = choose_directory(),
 
   location_raw <- readxl::read_excel(xl_path, sheet = "Location Blackbirds")
 
+  # Field nest database of Zeromski Park; row numbers are kept so the data
+  # owner can find held-back records in the workbook
+  nest_raw <- readxl::read_excel(
+    file.path(db, "ZER_PrimaryData_nest.xlsx"),
+    sheet = "data base",
+    range = readxl::cell_cols("A:AP"),
+    col_types = "text"
+  ) %>%
+    janitor::clean_names(case = "upper_camel")
+
+  ## Add nest records that are not yet in the brood sheet
+  nest_data <- match_nest_ZER(brood_raw, prepare_nest_ZER(nest_raw))
+  brood_raw <- dplyr::bind_rows(
+    brood_raw,
+    nest_data %>%
+      dplyr::filter(.data$status == "new") %>%
+      dplyr::transmute(
+        broodID = make.unique(paste0("N", .data$nestRecord), sep = "-"),
+        speciesID = "TURMER",
+        siteID = "ZER",
+        .data$femaleID,
+        .data$maleID,
+        .data$LayYear,
+        LayMonth = as.numeric(format(.data$layDate, "%m")),
+        LayDay = as.numeric(format(.data$layDate, "%d")),
+        .data$ClutchSize,
+        .data$BroodSize,
+        .data$NumberFledged
+      )
+  )
+
   message("Compiling brood data...")
   Brood_data <- create_brood_ZER(brood_raw, species_filter, pop_filter, protocol_version)
 
@@ -215,15 +272,124 @@ format_ZER <- function(db = choose_directory(),
   }
 }
 
-# Normalise siteID: uppercase and strip Polish diacritics (e.g. Ż -> Z).
-# The source records the Zeromski Park site as "ZER", "Zer" and "Żer".
+# Normalise uppercase site IDs and strip Polish diacritics (e.g. Z with a dot).
+# The source records the Zeromski Park site with different case and accents.
 # iconv(to = "ASCII//TRANSLIT") is locale- and platform-dependent -- outside a
 # glibc UTF-8 locale it can return "?er" or NA, which would silently drop those
 # rows -- so the transliteration is done explicitly with chartr().
 normalise_site_ZER <- function(x) {
-  toupper(chartr("ŻŹŁĄĆĘŃÓŚżźłąćęńóś",
+  toupper(chartr("\u017b\u0179\u0141\u0104\u0106\u0118\u0143\u00d3\u015a\u017c\u017a\u0142\u0105\u0107\u0119\u0144\u00f3\u015b",
                  "ZZLACENOSzzlacenos",
                  trimws(x)))
+}
+
+# Ring numbers are two letters followed by digits. Anything else (e.g.
+# "poliandry HE17639;HE41404", "0") is set to NA.
+clean_ring_ZER <- function(x) {
+  x <- toupper(gsub("\\s", "", x))
+  dplyr::if_else(grepl("^[A-Z]{2}[0-9]+$", x), x, NA_character_)
+}
+
+#' Prepare the nest database of Zeromski Park, Poland.
+#'
+#' @param nest_data Data frame. Sheet "data base" of ZER_PrimaryData_nest.xlsx,
+#'   read as text, with names cleaned by
+#'   \code{janitor::clean_names(case = "upper_camel")}.
+#'
+#' @return A data frame with one row per nest record: the brood-sheet columns
+#'   used for new broods plus \code{nestRow} (Excel row), \code{nestRecord},
+#'   \code{pairNumber}, \code{pairBase} and \code{layDate}.
+
+prepare_nest_ZER <- function(nest_data) {
+  # "?" and written notes in count columns become NA
+  count <- function(x) suppressWarnings(as.integer(x))
+
+  nest_data %>%
+    dplyr::mutate(nestRow = dplyr::row_number() + 1L) %>%
+    dplyr::filter(!is.na(.data$Year)) %>%
+    dplyr::transmute(
+      .data$nestRow,
+      nestRecord = .data$X1,
+      LayYear = as.numeric(.data$Year),
+      pairNumber = .data$PairNumber,
+      ## Pair number without the brood suffix ("6.1" -> 6)
+      pairBase = count(sub("^\\s*([0-9]+).*", "\\1", .data$PairNumber)),
+      femaleID = clean_ring_ZER(.data$FemaleRingNumber),
+      maleID = clean_ring_ZER(.data$MaleRingNumber),
+      ## First egg is an Excel date; text (e.g. "porzuca") means no egg was laid
+      layDate = janitor::excel_numeric_to_date(suppressWarnings(as.numeric(.data$FirstEgg))),
+      ClutchSize = as.numeric(count(.data$EggNumber)),
+      BroodSize = as.numeric(count(.data$Nestlings)),
+      ## An empty fledgling count with a recorded failure is a failed nest
+      NumberFledged = as.numeric(dplyr::case_when(
+        !is.na(count(.data$FledglingNumber)) ~ count(.data$FledglingNumber),
+        is.na(.data$FledglingNumber) &
+          (!is.na(.data$TimeOfTheNestFailure) | !is.na(.data$ReasonOfTheBroodLost)) ~ 0L,
+        TRUE ~ NA_integer_
+      ))
+    )
+}
+
+#' Match nest records of Zeromski Park, Poland, to the brood sheet.
+#'
+#' A nest record and a ZER brood-sheet record are the same brood when year and
+#' laying date are equal and they share a parent ring or the pair number in the
+#' brood ID. Only one-to-one matches count.
+#'
+#' @param brood_data Data frame. Raw brood sheet from ZER_PrimaryData_capt.xlsx.
+#' @param nest_data Data frame. Output of \code{\link{prepare_nest_ZER}}.
+#'
+#' @return \code{nest_data} with \code{broodID} (matched brood-sheet brood) and
+#'   \code{status}: \code{"matched"}, \code{"new"}, \code{"no_eggs"} (no laying
+#'   date), \code{"review_date"} (laying date in another year) or
+#'   \code{"review_overlap"} (several candidates, or within 14 days of an
+#'   unmatched brood-sheet brood of the same pair or parents).
+
+match_nest_ZER <- function(brood_data, nest_data) {
+  same <- function(a, b) !is.na(a) & !is.na(b) & a == b
+
+  broods <- brood_data %>%
+    dplyr::filter(normalise_site_ZER(.data$siteID) == "ZER") %>%
+    dplyr::transmute(
+      .data$broodID,
+      .data$LayYear,
+      layDate = as.Date(paste(.data$LayYear, .data$LayMonth, .data$LayDay, sep = "-"),
+                        format = "%Y-%m-%d"),
+      femaleID = clean_ring_ZER(.data$femaleID),
+      maleID = clean_ring_ZER(.data$maleID),
+      ## Brood IDs are year-pair[,brood] ("1998-9,1" -> 9)
+      pairBase = suppressWarnings(as.integer(sub("^[0-9]{4}-0*([0-9]+).*", "\\1", .data$broodID)))
+    )
+
+  ## Candidate pairs: same year, and same parent or same pair number
+  candidates <- nest_data %>%
+    dplyr::inner_join(broods, by = "LayYear", suffix = c("", "Brood"),
+                      relationship = "many-to-many") %>%
+    dplyr::filter(
+      same(.data$femaleID, .data$femaleIDBrood) | same(.data$maleID, .data$maleIDBrood) |
+        same(.data$pairBase, .data$pairBaseBrood)
+    ) %>%
+    dplyr::mutate(dayDiff = abs(as.numeric(.data$layDate - .data$layDateBrood)))
+
+  exact <- dplyr::filter(candidates, .data$dayDiff %in% 0)
+  matched <- exact %>%
+    dplyr::add_count(.data$nestRow, name = "nNest") %>%
+    dplyr::add_count(.data$broodID, name = "nBrood") %>%
+    dplyr::filter(.data$nNest == 1, .data$nBrood == 1)
+  ## A nest record near an unmatched brood may be that brood with a typo
+  near <- dplyr::filter(candidates, !.data$broodID %in% matched$broodID, .data$dayDiff <= 14)
+
+  nest_data %>%
+    dplyr::mutate(
+      broodID = matched$broodID[match(.data$nestRow, matched$nestRow)],
+      status = dplyr::case_when(
+        is.na(.data$layDate) ~ "no_eggs",
+        as.numeric(format(.data$layDate, "%Y")) != .data$LayYear ~ "review_date",
+        !is.na(.data$broodID) ~ "matched",
+        .data$nestRow %in% c(exact$nestRow, near$nestRow) ~ "review_overlap",
+        TRUE ~ "new"
+      )
+    )
 }
 
 #' Create brood data table for Zeromski Park / Kowale, Poland.
@@ -282,6 +448,8 @@ create_brood_ZER <- function(data, species_filter, pop_filter, protocol_version)
       # NumberFledged_max must be >= 1 (handled below).
       NumberFledged_observed = as.integer(.data$NumberFledged)
     ) %>%
+    # calc_clutchtype() reads each female's broods in row order
+    dplyr::arrange(.data$BreedingSeason, .data$FemaleID, .data$LayDate_observed) %>%
     dplyr::mutate(
       ClutchType_calculated  = calc_clutchtype(., na.rm = FALSE, protocol_version = "1.1"),
       LayDate_min            = .data$LayDate_observed,
@@ -291,7 +459,8 @@ create_brood_ZER <- function(data, species_filter, pop_filter, protocol_version)
       HatchDate_min          = .data$HatchDate_observed,
       HatchDate_max          = .data$HatchDate_observed,
       BroodSize_min          = .data$BroodSize_observed,
-      BroodSize_max          = .data$BroodSize_observed,
+      # _max must be >= 1 or NA; the nest database records 0 nestlings for some nests
+      BroodSize_max          = dplyr::na_if(.data$BroodSize_observed, 0L),
       FledgeDate_min         = .data$FledgeDate_observed,
       FledgeDate_max         = .data$FledgeDate_observed,
       NumberFledged_min      = .data$NumberFledged_observed,
@@ -390,8 +559,8 @@ create_capture_ZER <- function(capture_data, measurement_data, species_filter, p
       ExperimentID = NA_character_
     ) %>%
     calc_age(
-      ID = IndvID, Age = Age_observed,
-      Date = CaptureDate, Year = BreedingSeason
+      ID = .data$IndvID, Age = .data$Age_observed,
+      Date = .data$CaptureDate, Year = .data$BreedingSeason
     ) %>%
     dplyr::bind_cols(
       data_templates[[paste0("v", protocol_version)]]$Capture_data[
