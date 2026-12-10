@@ -1,7 +1,6 @@
 #' Construct standard format for data from Donana, Spain
 #'
-#' A pipeline to produce the standard format for the great tit nest box population in the Reserva Biologica de Donana, Spain,
-#' administered by Juli Broggi and Elena Angulo.
+#' A pipeline to produce the standard format v1.1 for the great tit nest box population in the Reserva Biologica de Donana, Spain.
 #'
 #' This section provides details on data management choices that are unique to
 #' this data. For a general description of the standard format please see
@@ -183,8 +182,10 @@ format_DON <- function(db = choose_directory(),
 
         utils::write.csv(x = Location_data, file = paste0(path, "\\Location_data_DON.csv"), row.names = F)
 
-        utils::write.table(x = protocol_version, file = paste0(path, "\\protocol_version_DON.txt"),
-                           quote = FALSE, row.names = FALSE, col.names = FALSE)
+        utils::write.table(
+            x = protocol_version, file = paste0(path, "\\protocol_version_DON.txt"),
+            quote = FALSE, row.names = FALSE, col.names = FALSE
+        )
 
         invisible(NULL)
     }
@@ -240,6 +241,7 @@ create_brood_DON <- function(nest_data) {
 create_location_DON <- function(nest_data) {
     ## Build location data based on nest data
     ## TODO: Ask for nest box coordinates, the 2020 paper used them
+    ## https://doi.org/10.1007/s10530-020-02297-3
     Location_data_temp <- nest_data %>%
         ## Summarize information for each nest box
         dplyr::group_by(.data$PopID, .data$LocationID) %>%
