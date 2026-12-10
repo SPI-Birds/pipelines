@@ -253,3 +253,17 @@ test_that("Skipping checks functions as expected...", {
   expect_equal(dummy_check_skip$SkippedChecks, 6)
 
 })
+
+test_that("Quality checks run on nest-only data", {
+  nest_data <- lapply(create_dummy_data(), function(x) {
+    dplyr::select(x, -"Row")
+  })
+  nest_data$Capture_data <- nest_data$Capture_data[0, ]
+  nest_data$Individual_data <- nest_data$Individual_data[0, ]
+
+  checked <- quality_check(nest_data, report = FALSE, map = FALSE)
+
+  expect_identical(checked$NumberChecks, dummy_check$NumberChecks)
+  expect_identical(lapply(checked$R_data, function(x) x$Row),
+                   lapply(nest_data, function(x) seq_len(nrow(x))))
+})
