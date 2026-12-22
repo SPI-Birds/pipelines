@@ -1062,7 +1062,7 @@ check_captures_individuals <- function(Capture_data, Individual_data, approved_l
                                                          by = "IndvID")
 
                                       }) %>%
-      dplyr::bind_rows() %>%
+      dplyr::bind_rows(Capture_data[0, ]) %>%
       dplyr::select("Row", "PopID" = "CapturePopID", "CaptureID", "IndvID")
 
     # If potential errors, add to report
@@ -1163,7 +1163,7 @@ check_capture_locations <- function(Capture_data, Location_data, approved_list, 
                                                        by = "LocationID")
 
                                     }) %>%
-      dplyr::bind_rows() %>%
+      dplyr::bind_rows(Capture_data[0, ]) %>%
       dplyr::select("Row", "PopID" = "CapturePopID", "CaptureID", "LocationID")
 
     # If potential errors, add to report
